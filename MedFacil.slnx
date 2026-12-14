@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MedFacil.API/MedFacil.API.csproj" />
+    <Project Path="src/MedFacil.Application/MedFacil.Application.csproj" />
+    <Project Path="src/MedFacil.Domain/MedFacil.Domain.csproj" />
+    <Project Path="src/MedFacil.Infrastructure/MedFacil.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MedFacil.API.Tests/MedFacil.API.Tests.csproj" />
+    <Project Path="tests/MedFacil.Application.Tests/MedFacil.Application.Tests.csproj" />
+    <Project Path="tests/MedFacil.Domain.Tests/MedFacil.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

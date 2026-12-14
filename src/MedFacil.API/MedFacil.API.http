@@ -1,0 +1,281 @@
+@MedFacil.API_HostAddress = http://localhost:5031
+@anaSouza = 11111111-1111-1111-1111-111111111111
+@carlaMendes = aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+@diegoAlves = bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb
+
+@chaveIntegracao = chave-de-integracao-de-desenvolvimento
+
+### Entrar como secretária (senhas de desenvolvimento: secretaria123, ana123, bruno123)
+# @name loginSecretaria
+POST {{MedFacil.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "login": "secretaria",
+  "senha": "secretaria123"
+}
+
+### Entrar como médica (Dra. Ana Souza)
+# @name loginMedica
+POST {{MedFacil.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "login": "ana.souza",
+  "senha": "ana123"
+}
+
+### Agendar primeira consulta
+# @name agendar
+POST {{MedFacil.API_HostAddress}}/api/consultas
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "pacienteId": "{{carlaMendes}}",
+  "medicoId": "{{anaSouza}}",
+  "inicio": "2026-12-14T09:00:00",
+  "tipo": "PrimeiraConsulta"
+}
+
+### Confirmar
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/confirmacao
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Remarcar
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/remarcacao
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "novoInicio": "2026-12-15T10:00:00"
+}
+
+### Cancelar
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/cancelamento
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Registrar falta
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/falta
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Marcar como realizada
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/realizacao
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Agendar retorno (a consulta de origem precisa estar Realizada)
+POST {{MedFacil.API_HostAddress}}/api/consultas
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "pacienteId": "{{carlaMendes}}",
+  "medicoId": "{{anaSouza}}",
+  "inicio": "2026-12-21T09:00:00",
+  "tipo": "Retorno",
+  "consultaOrigemId": "{{agendar.response.body.$.id}}"
+}
+
+### Agenda do dia
+GET {{MedFacil.API_HostAddress}}/api/medicos/{{anaSouza}}/agenda?data=2026-12-14
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Cobrança particular (a consulta precisa estar Realizada)
+GET {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/cobranca?porConvenio=false
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Cobrança por convênio (paciente com carteirinha de convênio ativo, como {{diegoAlves}})
+GET {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/cobranca?porConvenio=true
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Registrar pagamento (Dinheiro, Cartao, Pix ou Convenio)
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/pagamento
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "forma": "Pix"
+}
+
+### Disparar o envio dos lembretes pendentes (o worker também envia a cada minuto)
+POST {{MedFacil.API_HostAddress}}/api/lembretes/envios
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Notificações entregues aos gateways simulados de WhatsApp e e-mail (só em Development)
+GET {{MedFacil.API_HostAddress}}/api/notificacoes/simuladas
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Paciente responde pelo WhatsApp (webhook simulado da assistente)
+# @name mensagem
+POST {{MedFacil.API_HostAddress}}/api/assistente/mensagens
+X-Chave-Integracao: {{chaveIntegracao}}
+Content-Type: application/json
+
+{
+  "telefone": "+55 (11) 98765-4321",
+  "texto": "Preciso remarcar a consulta"
+}
+
+### Paciente escolhe um dos horários oferecidos
+POST {{MedFacil.API_HostAddress}}/api/assistente/mensagens
+X-Chave-Integracao: {{chaveIntegracao}}
+Content-Type: application/json
+
+{
+  "telefone": "11987654321",
+  "texto": "2"
+}
+
+### Conversas encaminhadas para a secretária
+GET {{MedFacil.API_HostAddress}}/api/conversas?etapa=Encaminhada
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Detalhe da conversa (mensagens, horários oferecidos e ações)
+# @name conversa
+GET {{MedFacil.API_HostAddress}}/api/conversas/{{mensagem.response.body.$.conversaId}}
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Secretária desfaz a última ação da assistente
+POST {{MedFacil.API_HostAddress}}/api/conversas/{{mensagem.response.body.$.conversaId}}/acoes/{{conversa.response.body.$.acoes[-1:].id}}/desfazer
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Pacientes com 2 ou mais faltas nos últimos 12 meses
+GET {{MedFacil.API_HostAddress}}/api/assistente/alertas-faltas
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Cadastrar paciente
+# @name paciente
+POST {{MedFacil.API_HostAddress}}/api/pacientes
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nome": "Gabriela Nunes",
+  "cpf": "529.982.247-25",
+  "telefone": "(11) 91234-5678",
+  "email": "gabriela@example.com",
+  "carteirinha": { "convenioId": "dddddddd-dddd-dddd-dddd-dddddddddddd", "numero": "SM-000999" }
+}
+
+### Atualizar paciente
+PUT {{MedFacil.API_HostAddress}}/api/pacientes/{{paciente.response.body.$.id}}
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nome": "Gabriela Nunes",
+  "cpf": "529.982.247-25",
+  "telefone": null,
+  "email": "gabriela.nunes@example.com"
+}
+
+### Buscar pacientes por parte do nome
+GET {{MedFacil.API_HostAddress}}/api/pacientes?nome=nunes
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Cadastrar médico
+POST {{MedFacil.API_HostAddress}}/api/medicos
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nome": "Dra. Fernanda Reis",
+  "especialidade": "Dermatologia",
+  "duracaoConsultaMinutos": 20,
+  "valorConsulta": 280,
+  "horarios": [
+    { "diaSemana": "Monday", "inicio": "08:00:00", "fim": "12:00:00" },
+    { "diaSemana": "Wednesday", "inicio": "14:00:00", "fim": "18:00:00" }
+  ]
+}
+
+### Listar médicos
+GET {{MedFacil.API_HostAddress}}/api/medicos
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Cadastrar convênio
+# @name convenio
+POST {{MedFacil.API_HostAddress}}/api/convenios
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "nome": "Bem Estar",
+  "valorConsulta": 140
+}
+
+### Desativar convênio
+POST {{MedFacil.API_HostAddress}}/api/convenios/{{convenio.response.body.$.id}}/desativacao
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Listar convênios
+GET {{MedFacil.API_HostAddress}}/api/convenios
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
+
+### Registrar atendimento da consulta realizada (médica)
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/atendimento
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "queixa": "Dor de cabeça há 3 dias",
+  "exame": "PA 12x8, sem sinais de alarme",
+  "hipoteseDiagnostica": "Cefaleia tensional",
+  "conduta": "Analgésico e retorno se piorar"
+}
+
+### Editar atendimento em edição
+PUT {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/atendimento
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "queixa": "Dor de cabeça há 3 dias",
+  "exame": "PA 12x8, sem sinais de alarme",
+  "hipoteseDiagnostica": "Cefaleia tensional",
+  "conduta": "Analgésico, hidratação e retorno em 15 dias"
+}
+
+### Finalizar atendimento
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/atendimento/finalizacao
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Adicionar adendo ao atendimento finalizado
+POST {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/atendimento/adendos
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "texto": "Paciente relatou melhora por telefone."
+}
+
+### Excluir atendimento em edição
+DELETE {{MedFacil.API_HostAddress}}/api/consultas/{{agendar.response.body.$.id}}/atendimento
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Atualizar antecedentes
+PUT {{MedFacil.API_HostAddress}}/api/pacientes/{{carlaMendes}}/prontuario/antecedentes
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "alergias": "Dipirona",
+  "doencas": "Hipertensão",
+  "medicamentos": "Losartana 50 mg"
+}
+
+### Abrir prontuário
+GET {{MedFacil.API_HostAddress}}/api/pacientes/{{carlaMendes}}/prontuario
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Registro de acessos ao prontuário
+GET {{MedFacil.API_HostAddress}}/api/pacientes/{{carlaMendes}}/prontuario/acessos
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Excluir prontuário (recusado antes de 20 anos do último registro)
+DELETE {{MedFacil.API_HostAddress}}/api/pacientes/{{carlaMendes}}/prontuario
+Authorization: Bearer {{loginMedica.response.body.$.token}}
+
+### Prontuário com a secretária (403)
+GET {{MedFacil.API_HostAddress}}/api/pacientes/{{carlaMendes}}/prontuario
+Authorization: Bearer {{loginSecretaria.response.body.$.token}}
